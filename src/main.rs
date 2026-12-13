@@ -1,6 +1,7 @@
 mod assistant_runtime;
 mod chat;
 mod core;
+mod design_loop;
 mod durable_truth;
 mod planning;
 mod proof_metrics;
@@ -137,7 +138,7 @@ fn alias_program_args(args: Vec<String>) -> Vec<String> {
 
 fn alias_chat_args(args: Vec<String>) -> Vec<String> {
     if let Some(first) = args.first() {
-        if matches!(first.as_str(), "status" | "accept" | "queue") {
+        if matches!(first.as_str(), "status" | "accept" | "queue" | "finish-design-loop") {
             return args;
         }
     }
@@ -233,6 +234,13 @@ fn handle_runtime(args: Vec<String>, base: PathBuf) -> Result<(), String> {
                 }
             }
             println!("{}", runtime::list_resources(&base, class_filter.as_deref())?);
+            Ok(())
+        }
+        "check-design-round" => {
+            if args.len() != 3 {
+                return Err("usage: runtime check-design-round <objective.json> <round.json>".into());
+            }
+            println!("{}", design_loop::check(args[1].as_ref(), args[2].as_ref())?);
             Ok(())
         }
         "show-resource" => {
@@ -343,13 +351,27 @@ fn handle_chat(args: Vec<String>, base: PathBuf) -> Result<(), String> {
             println!("{}", chat::queue(&base)?);
             Ok(())
         }
+        "finish-design-loop" => {
+            if args.len() != 3 {
+                return Err("usage: chat finish-design-loop <task-id> <round-number>".into());
+            }
+            let round = args[2].parse().map_err(|_| "expected a nonnegative round number")?;
+            println!("{}", design_loop::finish(&base, &args[1], round)?);
+            Ok(())
+        }
         "accept" => {
             let intent = args.get(1).ok_or("missing chat intent")?;
             let mut context = planning::PlanningContext::default();
+            let mut design_loop = false;
             for arg in args.iter().skip(2) {
-                planning::apply_planning_flag(&mut context, arg)?;
+                if arg == "--design-loop" {
+                    design_loop = true;
+                    context.multi_step = true;
+                } else {
+                    planning::apply_planning_flag(&mut context, arg)?;
+                }
             }
-            println!("{}", chat::accept(&base, intent, context)?);
+            println!("{}", chat::accept(&base, intent, context, design_loop)?);
             Ok(())
         }
         other => Err(format!("unknown chat action: {other}")),
@@ -437,8 +459,9 @@ fn print_help() {
     println!("  run <runtime-type> ...");
     println!("  run os_runtime <os-command> [args...]");
     println!("  chat status");
-    println!("  chat accept <intent> [--plan] [--multi-step] [--ordering-matters] [--has-stop-conditions] [--defines-success-up-front] [--mutates-real-state] [--has-dependencies] [--needs-durable-record]");
+    println!("  chat accept <intent> [--design-loop] [--plan] [--multi-step] [--ordering-matters] [--has-stop-conditions] [--defines-success-up-front] [--mutates-real-state] [--has-dependencies] [--needs-durable-record]");
     println!("  chat queue");
+    println!("  chat finish-design-loop <task-id> <round-number>");
     println!("  runtime manifest");
     println!("  runtime governed-runtime");
     println!("  runtime durable-truth");
@@ -454,6 +477,7 @@ fn print_help() {
     println!("  runtime show-prompt <prompt-id>");
     println!("  runtime list-resources [--class skill|tool|mcp|prompt|capability|utility|agent]");
     println!("  runtime show-resource <resource-id>");
+    println!("  runtime check-design-round <objective.json> <round.json>");
     println!("  runtime provenance");
     println!("  runtime show-type <runtime-type>");
     println!("  runtime status");

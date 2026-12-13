@@ -51,6 +51,10 @@ assistant-runtime runtime durable-truth
 
 The detailed proof model, benchmark metrics, and loop behavior are in [docs/PROOF.md](docs/PROOF.md) and [docs/LOOPS.md](docs/LOOPS.md).
 
+## Design playtests
+
+Run `assistant-runtime chat accept "Playtest the first-time user journey" --design-loop` from the target project. The planner handoff includes the runtime-owned skill, a private evidence directory under `.runtime/` and a round verification command. Use that directory when resuming the same task. The [design loop skill](external_skills/design-loop/SKILL.md) describes the baseline, playtest, fix and acceptance steps. A [pickup planner objective](examples/pickup-planner-objective.json) provides a starting contract for a staging run.
+
 ## Warnings
 
 - `assistant.runtime.os` executes real host commands. Treat it like direct shell access.

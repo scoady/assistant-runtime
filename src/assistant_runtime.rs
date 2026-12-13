@@ -291,6 +291,14 @@ pub fn managed_resources() -> Vec<ManagedResourceSpec> {
             vec!["assistant.runtime.governance", "assistant.runtime.conversation"],
         ),
         managed_resource(
+            "assistant.runtime.design-loop",
+            "skill_bundle",
+            "Guides a planner through repeatable visual playtests and verified state changes.",
+            "mounted_on_demand",
+            "not_ambient",
+            vec!["assistant.runtime.governance", "assistant.runtime.loop"],
+        ),
+        managed_resource(
             "assistant.runtime.tools",
             "tool_surface",
             "Exposes tool entrypoints through explicit runtime ownership so the active lane only loads what it needs.",

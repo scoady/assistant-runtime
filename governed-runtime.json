@@ -51,6 +51,16 @@
         ]
       },
       {
+        "resource_id": "assistant.runtime.design-loop",
+        "resource_class": "skill_bundle",
+        "mounting_mode": "mounted_on_demand",
+        "default_visibility": "not_ambient",
+        "owned_by": [
+          "assistant.runtime.governance",
+          "assistant.runtime.loop"
+        ]
+      },
+      {
         "resource_id": "assistant.runtime.tools",
         "resource_class": "tool_surface",
         "mounting_mode": "mounted_on_demand",
