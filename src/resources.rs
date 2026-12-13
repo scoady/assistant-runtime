@@ -107,7 +107,7 @@ fn class_matches(resource: &ManagedResourceSpec, class_filter: &str) -> bool {
     }
 }
 
-pub fn list_resources(base: &Path, class_filter: Option<&str>) -> Result<String, String> {
+fn current_catalog(base: &Path) -> Result<ResourceCatalog, String> {
     ensure_initialized(base)?;
     let mut catalog = read_json::<ResourceCatalog>(&catalog_path(base))?
         .ok_or("resource catalog was not initialized")?;
@@ -117,6 +117,11 @@ pub fn list_resources(base: &Path, class_filter: Option<&str>) -> Result<String,
         write_json(&catalog_path(base), &catalog)?;
     }
 
+    Ok(catalog)
+}
+
+pub fn list_resources(base: &Path, class_filter: Option<&str>) -> Result<String, String> {
+    let catalog = current_catalog(base)?;
     let resources = if let Some(filter) = class_filter {
         catalog
             .resources
@@ -135,20 +140,21 @@ pub fn list_resources(base: &Path, class_filter: Option<&str>) -> Result<String,
 }
 
 pub fn show_resource(base: &Path, resource_id: &str) -> Result<String, String> {
-    ensure_initialized(base)?;
-    let catalog = read_json::<ResourceCatalog>(&catalog_path(base))?
-        .ok_or("resource catalog was not initialized")?;
+    let catalog = current_catalog(base)?;
     let resource = catalog
         .resources
         .into_iter()
         .find(|resource| resource.id == resource_id)
         .ok_or_else(|| format!("unknown resource id: {resource_id}"))?;
 
-    serde_json::to_string_pretty(&serde_json::json!({
+    let mut response = serde_json::json!({
         "schema": "assistant.runtime.resources.show.v1",
         "resource": resource,
-    }))
-    .map_err(|e| format!("failed to serialize resource: {e}"))
+    });
+    if resource_id == crate::design_loop::RESOURCE_ID {
+        response["instructions"] = crate::design_loop::SKILL.into();
+    }
+    serde_json::to_string_pretty(&response).map_err(|e| format!("failed to serialize resource: {e}"))
 }
 
 pub fn provenance(base: &Path) -> Result<String, String> {

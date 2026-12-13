@@ -36,6 +36,8 @@ pub struct QueueLaneStore {
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct WorkerHandoff {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub design_loop: Option<crate::design_loop::Handoff>,
     pub queue_task_id: String,
     pub handler_runtime: String,
     pub state: String,
@@ -148,7 +150,14 @@ fn touch_foreground_ready(base: &Path) -> Result<ChatLaneState, String> {
 
 fn read_queue_lane(base: &Path) -> Result<QueueLaneStore, String> {
     match read_json::<QueueLaneStore>(&queue_lane_path(base))? {
-        Some(queue) => Ok(queue),
+        Some(mut queue) => {
+            for task in &mut queue.tasks {
+                if task.state == "queued" && crate::design_loop::accepted(base, &task.id) {
+                    task.state = "completed".into();
+                }
+            }
+            Ok(queue)
+        },
         None => {
             let queue = default_queue_lane_store();
             write_json(&queue_lane_path(base), &queue)?;
@@ -164,7 +173,14 @@ fn write_queue_lane(base: &Path, queue: &QueueLaneStore) -> Result<(), String> {
 fn read_worker_store(base: &Path, worker_lane: &str) -> Result<WorkerHandoffStore, String> {
     let path = worker_tasks_path(base, worker_lane);
     match read_json::<WorkerHandoffStore>(&path)? {
-        Some(store) => Ok(store),
+        Some(mut store) => {
+            for task in &mut store.tasks {
+                if task.design_loop.is_some() && crate::design_loop::accepted(base, &task.queue_task_id) {
+                    task.state = "completed".into();
+                }
+            }
+            Ok(store)
+        },
         None => {
             let store = default_worker_store(worker_lane);
             write_json(&path, &store)?;
@@ -198,7 +214,7 @@ pub fn queue(base: &Path) -> Result<String, String> {
     serde_json::to_string_pretty(&queue).map_err(|e| format!("failed to serialize task queue: {e}"))
 }
 
-pub fn accept(base: &Path, intent: &str, planning_context: PlanningContext) -> Result<String, String> {
+pub fn accept(base: &Path, intent: &str, planning_context: PlanningContext, design_loop: bool) -> Result<String, String> {
     let intent = intent.trim();
     if intent.is_empty() {
         return Err("chat intent is empty".into());
@@ -224,6 +240,7 @@ pub fn accept(base: &Path, intent: &str, planning_context: PlanningContext) -> R
     let accepted_at_unix = now_unix();
     let queue_task_id = new_runtime_id("task");
     let (worker_lane, handler_runtime) = handler_runtime_for(planning_status.execution_path);
+    let design_loop = design_loop.then(|| crate::design_loop::prepare(base, &queue_task_id)).transpose()?;
 
     let queue_task = QueueLaneTask {
         id: queue_task_id.clone(),
@@ -247,6 +264,7 @@ pub fn accept(base: &Path, intent: &str, planning_context: PlanningContext) -> R
     write_queue_lane(base, &queue_lane)?;
 
     let worker_handoff = WorkerHandoff {
+        design_loop,
         queue_task_id: queue_task_id.clone(),
         handler_runtime: handler_runtime.into(),
         state: "enqueued".into(),

@@ -1,0 +1,45 @@
+{
+  "objective": "After a staging migration, a new shopper can generate a menu and approve exactly one correctly sized pickup cart.",
+  "checks": [
+    {
+      "id": "menu",
+      "requirement": "Generate three dinners for four through the normal chat entry and open that exact menu.",
+      "proof": "interaction"
+    },
+    {
+      "id": "swap",
+      "requirement": "Swap one dinner. Check that the other two stay fixed and that the grocery total reflects the swap.",
+      "proof": "interaction"
+    },
+    {
+      "id": "pantry",
+      "requirement": "All groceries start selected. Remove a pantry item, toggle Select all, restore the desired selection, and verify it reaches the cart preview.",
+      "proof": "interaction"
+    },
+    {
+      "id": "store",
+      "requirement": "Select a fixture store by ZIP and verify the preview uses that store's inventory.",
+      "proof": "interaction"
+    },
+    {
+      "id": "size",
+      "requirement": "Verify a 31 oz requirement selects two 16 oz packs or one pack of four 15 oz cans. Show an estimate for unknown sizes, accept a manual override and disable approval for invalid or zero quantities.",
+      "proof": "interaction"
+    },
+    {
+      "id": "receipt",
+      "requirement": "Approve through a test adapter, retry the same request and verify one write and the correct line quantities in the adapter's readback. Follow the handoff and return to the same receipt.",
+      "proof": "interaction"
+    },
+    {
+      "id": "isolation",
+      "requirement": "A second synthetic shopper cannot retrieve the first shopper's receipt.",
+      "proof": "interaction"
+    },
+    {
+      "id": "views",
+      "requirement": "Inspect the entry, menu, grocery review and receipt at fixed desktop and mobile viewports. Check the kitchen illustration and fallback for clipping and obscured controls.",
+      "proof": "visual"
+    }
+  ]
+}
